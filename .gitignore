@@ -8,3 +8,7 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+
+/outputs/
+/weights/*
+!/weights/mnist_cnn.pth

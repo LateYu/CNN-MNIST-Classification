@@ -1,17 +1,90 @@
-# CNN 手写数字识别
+![MNIST 测试准确率 98.77%，两张真实标签为 8 的样本分别被识别为 8 和 2](assets/mnist.svg)
 
-使用 PyTorch 在 MNIST 数据集上训练卷积神经网络，识别 0 到 9 的手写数字。`model.py` 定义了两层卷积和两层全连接层组成的 SimpleCNN。
+# 基于 PyTorch CNN 的手写数字识别实训
 
-## 训练与预测
+[![自动测试](https://github.com/LateYu/CNN-MNIST-Classification/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/LateYu/CNN-MNIST-Classification/actions/workflows/test.yml)
+![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.6%2B-EE4C2C)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.45%2B-C53940)
 
-在项目根目录执行以下命令，建议使用 Python 虚拟环境。
+用两层卷积网络识别 0–9 的手写数字。仓库附带[训练好的权重](weights/mnist_cnn.pth)和 [11 张测试样本](images/)，安装依赖后就能用 Streamlit 上传图片、查看前三名预测和混淆矩阵，无需先下载完整数据集。
+
+**[快速开始](#快速开始) · [识别案例](#识别案例) · [实验结果](#实验结果) · [九课学习路线](#九课学习路线) · [常见问题](docs/09-常见问题.md)**
+
+## 快速开始
+
+建议使用 Python 3.10 或 3.11，先在终端创建虚拟环境。
+
+```bash
+git clone https://github.com/LateYu/CNN-MNIST-Classification.git
+cd CNN-MNIST-Classification
+python -m venv .venv
+```
+
+macOS 和 Linux 执行 `source .venv/bin/activate`，Windows PowerShell 执行 `.\.venv\Scripts\Activate.ps1`。若系统只有 `python3`，创建环境时用它代替 `python`。
 
 ```bash
 python -m pip install -r requirements.txt
-python train.py
-python predict.py
+python check_project.py
+python -m streamlit run app.py
 ```
 
-首次运行需要联网下载 MNIST 到 `data/`。训练脚本优先使用 CUDA，也可在 CPU 上运行。每轮结束后会打印训练集和测试集的损失与准确率。
+打开终端显示的本地地址，选择数字或上传单个数字的 PNG、JPG 图片。切换到「测试结果」可以查看各数字的误判去向。
 
-训练 3 轮后，脚本会将权重保存到 `checkpoints/mnist_cnn.pth`，覆盖同名文件。仓库不包含预训练权重，请先完成训练再运行预测脚本。预测脚本会输出测试集前 5 张图片的真实标签、预测类别和置信度。
+## 识别案例
+
+**两张 8，为什么一张被认成了 2？** 在界面中依次选择「8」和「误判案例」，对照上半圈的开口和下方的笔画。也可以在终端复现。
+
+```bash
+python predict.py images/8.png --weights weights/mnist_cnn.pth
+python predict.py images/error.png --weights weights/mnist_cnn.pth
+```
+
+| 测试集索引 | 真实标签 | 第一名 | 分数 |
+| --- | --- | --- | --- |
+| [61](images/8.png) | 8 | 8 | 99.98% |
+| [582](images/error.png) | 8 | 2 | 98.57% |
+
+第二张图里，真实类别 8 只得到 1.06%。Softmax 分数反映模型在十个候选数字之间的偏好。即使输入超出训练范围，模型仍会选出一个数字。
+
+## 实验结果
+
+在 CPU 上用仓库权重评估 [MNIST](https://pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html) 官方测试集。下表来自[完整报告](results/report.json)，每次重新训练的结果可能不同。
+
+| 准确率 | 正确 | 错误 | 模型参数 |
+| :---: | :---: | :---: | :---: |
+| **98.77%** | 9,877 | 123 | 206,922 |
+
+最常见的三种误判是 **7 → 2（15 张）**、**4 → 9（7 张）**，以及并列第三的多种组合（各 6 张）。[查看完整混淆矩阵](docs/06-模型评估.md)。
+
+### 复测与重新训练
+
+在仓库根目录执行。首次运行会下载 MNIST 到 `data/`。
+
+```bash
+# 复测随仓库发布的模型，报告写入 outputs/report.json
+python evaluate.py
+
+# 从头训练 3 轮，评估新权重
+python train.py
+python evaluate.py --weights checkpoints/mnist_cnn.pth --output outputs/local.json
+python predict.py images/7.png --weights checkpoints/mnist_cnn.pth
+```
+
+`train.py` 会覆盖 `checkpoints/mnist_cnn.pth`，保留 `weights/` 下的发布权重。界面和默认评估使用发布权重，命令行预测优先使用本地训练权重。省略图片路径时，`predict.py` 会预测 MNIST 测试集前 5 张图片。
+
+## 九课学习路线
+
+| 课程 | 动手任务 |
+| --- | --- |
+| [01 环境配置](docs/01-环境配置.md) | 检查解释器、依赖和权重 |
+| [02 数据集](docs/02-数据集.md) | 读取测试集并核对样本标签 |
+| [03 图像预处理](docs/03-图像预处理.md) | 对比白底黑字和黑底白字 |
+| [04 网络结构](docs/04-网络结构.md) | 推算每层输出和参数量 |
+| [05 模型训练](docs/05-模型训练.md) | 跟踪一次参数更新 |
+| [06 模型评估](docs/06-模型评估.md) | 用混淆矩阵计算召回率 |
+| [07 图片预测](docs/07-图片预测.md) | 复现高分误判 |
+| [08 对照实验](docs/08-对照实验.md) | 控制随机性，对比 Dropout |
+| [09 常见问题](docs/09-常见问题.md) | 排查路径、下载与预测偏差 |
+
+[贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
